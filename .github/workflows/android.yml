@@ -52,8 +52,10 @@ jobs:
             PROJECT_ZIP="$(find . -maxdepth 1 -type f -name '*.zip' ! -name 'PACOTE*' | head -n 1)"
           fi
 
-          test -n "$PROJECT_ZIP"
-          test -f "$PROJECT_ZIP"
+          if [ -z "$PROJECT_ZIP" ] || [ ! -f "$PROJECT_ZIP" ]; then
+            echo "ERRO: arquivo ZIP do projeto nao encontrado."
+            exit 1
+          fi
 
           rm -rf projeto
           mkdir -p projeto
@@ -64,44 +66,39 @@ jobs:
           test -f projeto/app/build.gradle.kts
           test -f projeto/app/src/main/AndroidManifest.xml
 
-      - name: Corrigir compatibilidade Java e Kotlin
+      - name: Ajustar Java e Kotlin para versao 17
         shell: bash
         run: |
-          cat > /tmp/force-jvm17.gradle <<'EOF'
-          allprojects {
-            tasks.configureEach { task ->
-              if (task.name.endsWith("JavaWithJavac")) {
-                task.sourceCompatibility = "17"
-                task.targetCompatibility = "17"
-              }
+          python3 - <<'PY'
+          from pathlib import Path
 
-              if (task.name.endsWith("Kotlin")) {
-                task.kotlinOptions.jvmTarget = "17"
-              }
-            }
-          }
-          EOF
+          p = Path("projeto/app/build.gradle.kts")
+          s = p.read_text(encoding="utf-8")
+
+          s = s.replace("JavaVersion.VERSION_1_8", "JavaVersion.VERSION_17")
+          s = s.replace('JavaVersion.toVersion("1.8")', 'JavaVersion.toVersion("17")')
+          s = s.replace('jvmTarget = "1.8"', 'jvmTarget = "17"')
+          s = s.replace('sourceCompatibility = "1.8"', 'sourceCompatibility = "17"')
+          s = s.replace('targetCompatibility = "1.8"', 'targetCompatibility = "17"')
+
+          p.write_text(s, encoding="utf-8")
+
+          print("Arquivo app/build.gradle.kts ajustado.")
+          print("Configuracao Java/Kotlin:")
+          for line in s.splitlines():
+              if "VERSION_17" in line or "jvmTarget" in line or "Compatibility" in line:
+                  print(line.strip())
+          PY
 
       - name: Compilar APK
         shell: bash
         run: |
-          for tentativa in 1 2 3; do
-            echo "Tentativa $tentativa de 3"
-
-            if gradle -I /tmp/force-jvm17.gradle -p projeto --no-daemon assembleDebug; then
-              exit 0
-            fi
-
-            if [ "$tentativa" -lt 3 ]; then
-              echo "Aguardando 30 segundos..."
-              sleep 30
-            fi
-          done
-
-          exit 1
+          gradle -p projeto --no-daemon assembleDebug
 
       - name: Conferir APK gerado
-        run: test -s projeto/app/build/outputs/apk/debug/app-debug.apk
+        shell: bash
+        run: |
+          test -s projeto/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Disponibilizar APK para baixar
         uses: actions/upload-artifact@v4
