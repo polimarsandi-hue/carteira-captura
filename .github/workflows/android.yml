@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - '*.zip'
+      - '**.zip'
       - '.github/workflows/android.yml'
 
 jobs:
@@ -32,41 +32,35 @@ jobs:
             build-tools;35.0.0
 
       - name: Extrair projeto Android
-        shell: bash
         run: |
-          mkdir -p projeto
-          encontrado=false
+          mkdir projeto
+          unzip -q Carteira_Captura_Projeto_Android.zip -d projeto
 
-          for arquivo in Carteira_Captura_Projeto_Android*.zip; do
-            [ -f "$arquivo" ] || continue
-            rm -rf /tmp/teste
-            mkdir -p /tmp/teste
-            unzip -q "$arquivo" -d /tmp/teste || continue
+          SETTINGS_FILE=$(find projeto -type f \( -name "settings.gradle" -o -name "settings.gradle.kts" \) -print -quit)
 
-            arquivo_gradle=$(find /tmp/teste -name settings.gradle.kts -o -name settings.gradle | head -n 1)
-
-            if [ -n "$arquivo_gradle" ]; then
-              pasta=$(dirname "$arquivo_gradle")
-              cp -a "$pasta/." projeto/
-              encontrado=true
-              break
-            fi
-          done
-
-          if [ "$encontrado" != true ]; then
-            echo "Projeto Android não encontrado nos arquivos ZIP."
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "Arquivo settings.gradle não encontrado."
             exit 1
           fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+
+          if [ ! -d "$PROJECT_DIR/app" ]; then
+            echo "Pasta app não encontrada."
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Compilar APK
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: '8.9'
-          build-root-directory: projeto
+          build-root-directory: ${{ env.PROJECT_DIR }}
           arguments: assembleDebug
 
       - name: Disponibilizar APK
         uses: actions/upload-artifact@v4
         with:
           name: Carteira-Captura-APK
-          path: projeto/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
