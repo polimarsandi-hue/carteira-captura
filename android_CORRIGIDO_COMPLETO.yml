@@ -1,0 +1,54 @@
+name: Gerar APK Carteira Captura
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Carteira_Captura_Projeto_Android.zip'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar arquivos do repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Preparar Android SDK e aceitar licencas
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Preparar Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extrair projeto Android
+        run: |
+          test -f Carteira_Captura_Projeto_Android.zip
+          mkdir -p projeto
+          unzip -q Carteira_Captura_Projeto_Android.zip -d projeto
+          test -f projeto/settings.gradle.kts
+          test -f projeto/app/build.gradle.kts
+
+      - name: Compilar APK
+        run: gradle -p projeto --no-daemon assembleDebug
+
+      - name: Disponibilizar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Carteira-Captura-APK
+          path: projeto/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
