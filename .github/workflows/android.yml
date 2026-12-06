@@ -5,12 +5,13 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'Carteira_Captura_Projeto_Android.zip'
+      - '*.zip'
       - '.github/workflows/android.yml'
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Baixar projeto
         uses: actions/checkout@v4
@@ -22,12 +23,40 @@ jobs:
           java-version: '17'
 
       - name: Instalar Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: true
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
 
-      - name: Extrair projeto
+      - name: Extrair projeto Android
+        shell: bash
         run: |
-          mkdir projeto
-          unzip -q Carteira_Captura_Projeto_Android.zip -d projeto
+          mkdir -p projeto
+          encontrado=false
+
+          for arquivo in Carteira_Captura_Projeto_Android*.zip; do
+            [ -f "$arquivo" ] || continue
+            rm -rf /tmp/teste
+            mkdir -p /tmp/teste
+            unzip -q "$arquivo" -d /tmp/teste || continue
+
+            arquivo_gradle=$(find /tmp/teste -name settings.gradle.kts -o -name settings.gradle | head -n 1)
+
+            if [ -n "$arquivo_gradle" ]; then
+              pasta=$(dirname "$arquivo_gradle")
+              cp -a "$pasta/." projeto/
+              encontrado=true
+              break
+            fi
+          done
+
+          if [ "$encontrado" != true ]; then
+            echo "Projeto Android não encontrado nos arquivos ZIP."
+            exit 1
+          fi
 
       - name: Compilar APK
         uses: gradle/gradle-build-action@v3
@@ -41,4 +70,3 @@ jobs:
         with:
           name: Carteira-Captura-APK
           path: projeto/app/build/outputs/apk/debug/app-debug.apk
-          
