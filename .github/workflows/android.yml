@@ -1,3 +1,4 @@
+
 name: Gerar APK Carteira Captura
 
 on:
@@ -13,6 +14,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Baixar arquivos do repositorio
         uses: actions/checkout@v4
@@ -44,7 +46,7 @@ jobs:
       - name: Extrair e conferir projeto Android
         shell: bash
         run: |
-          PROJECT_ZIP="Carteira_Captura_Projeto_Android_CORRIGIDO_v3.zip"
+          PROJECT_ZIP="Carteira_Captura_Projeto_Android_CORRIGIDO_v4.zip"
           if [ ! -f "$PROJECT_ZIP" ]; then
             PROJECT_ZIP="$(find . -maxdepth 1 -type f -name '*.zip' ! -name 'PACOTE*' | head -n 1)"
           fi
